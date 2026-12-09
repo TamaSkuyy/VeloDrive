@@ -1,6 +1,6 @@
 # ROADMAP.md — Cloud File Storage Application (Laravel for Go)
 
-This roadmap outlines the end-to-end engineering plan for building a Google Drive-style cloud file storage application powered by **Laravel for Go**, **PostgreSQL**, and **Inertia.js (React, TypeScript, Tailwind CSS, Vite Plus)**. It is structured for incremental, milestone-driven development and agentic coding workflows governed by `AGENT.md`.
+This roadmap outlines the end-to-end engineering plan for building a Google Drive-style cloud file storage application powered by **Laravel for Go**, **PostgreSQL**, and **Inertia.js (React, TypeScript, Tailwind CSS, Vite Plus)**. It is structured for incremental, milestone-driven development and agentic coding workflows governed by `AGENTS.md`.
 
 ---
 
@@ -43,7 +43,7 @@ Before starting Phase 1, follow these foundational practices to keep the codebas
 2. Scaffold the project with `laravel new <project-name> --go` (pre-configured with Inertia, React, TypeScript, Tailwind CSS, and Vite Plus).
 3. Configure `DATABASE_URL` in `.env` for PostgreSQL and run `laravel migrate` to create the default `users`, `sessions`, and `queue` tables.
 4. Start the local stack with `laravel dev` (runs the Go server, queue worker, and Vite Plus at `http://127.0.0.1:8000`).
-5. Place `AGENT.md` and `ROADMAP.md` in the repository root and create the initial Git commit.
+5. Place `AGENTS.md` and `ROADMAP.md` in the repository root and create the initial Git commit.
 
 ### Phase 1 — Database Schema & Domain Models
 **Goal**: Model the hierarchical folder tree and file metadata in PostgreSQL.
@@ -94,7 +94,7 @@ Before starting Phase 1, follow these foundational practices to keep the codebas
 **Goal**: Validate reliability, security, and production deployment readiness.
 
 1. Write integration and unit tests using Laravel's **Testing** module covering authentication, authorization boundaries, upload validation, folder nesting, and sharing tokens.
-2. Run a full **Deslop** and **Architecture Review** audit against `AGENT.md` to eliminate debug logs, unused code, and weak TypeScript types.
+2. Run a full **Deslop** and **Architecture Review** audit against `AGENTS.md` to eliminate debug logs, unused code, and weak TypeScript types.
 3. Verify production configuration (`APP_ENV=production`, `APP_DEBUG=false`), compile frontend assets (`npm run build`), build the single Go binary (`go build -o app .`), and test the `/up` health check endpoint.
 4. Deploy to **Laravel Cloud** (leveraging managed Postgres, Object Storage, and managed queues) or a containerized environment.
 
@@ -104,7 +104,7 @@ Before starting Phase 1, follow these foundational practices to keep the codebas
 
 When working with an AI coding agent, execute one phase per session using structured prompts:
 
-1. **Context Initialization**: Instruct the agent to read `AGENT.md` and `ROADMAP.md`, inspect `bootstrap/app.go` and existing directories, and summarize the current project state.
+1. **Context Initialization**: Instruct the agent to read `AGENTS.md` and `ROADMAP.md`, inspect `bootstrap/app.go` and existing directories, and summarize the current project state.
 2. **Plan Before Code**: Ask the agent to propose the exact files, migrations, routes, and components for the target phase before making edits.
 3. **Implement & Verify**: After implementation, require the agent to run `laravel route:list`, `npm run check`, `go build -o /dev/null .`, and `go test ./...`.
-4. **Review & Commit**: Review the diff against `AGENT.md` guardrails, then commit the completed phase to Git before moving to the next phase.
+4. **Review & Commit**: Review the diff against `AGENTS.md` guardrails, then commit the completed phase to Git before moving to the next phase.
