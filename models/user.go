@@ -17,6 +17,9 @@ type User struct {
 	RememberToken   *string    `json:"-"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+
+	Folders []Folder `json:"folders,omitzero" model:"has_many"`
+	Files   []File   `json:"files,omitzero" model:"has_many"`
 }
 
 func (u User) AuthIdentifier() string {
