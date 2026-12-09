@@ -1,0 +1,44 @@
+# Local development infrastructure.
+#
+# Started for you by ./dev-local.sh — you normally do not call this directly.
+# Runs against .env, so credentials and ports match the application config.
+services:
+    postgres:
+        image: postgres:17-alpine
+        ports:
+            - '127.0.0.1:${FORWARD_DB_PORT:-5433}:5432'
+        environment:
+            POSTGRES_DB: '${DB_DATABASE:-velodrive}'
+            POSTGRES_USER: '${DB_USERNAME:-velodrive}'
+            POSTGRES_PASSWORD: '${DB_PASSWORD:-velodrive}'
+        volumes:
+            - postgres-data:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} >/dev/null 2>&1']
+            interval: 5s
+            retries: 24
+            timeout: 5s
+
+    redis:
+        image: redis:7-alpine
+        ports:
+            - '127.0.0.1:${FORWARD_REDIS_PORT:-6380}:6379'
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            retries: 12
+            timeout: 3s
+
+    mailpit:
+        image: axllent/mailpit:latest
+        ports:
+            - '127.0.0.1:${FORWARD_MAILPIT_PORT:-1026}:1025'
+            - '127.0.0.1:${FORWARD_MAILPIT_DASHBOARD_PORT:-8026}:8025'
+
+volumes:
+    postgres-data:
+        driver: local
+    redis-data:
+        driver: local
