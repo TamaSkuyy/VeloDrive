@@ -82,6 +82,8 @@ Before starting Phase 1, follow these foundational practices to keep the codebas
 ### Phase 5 — Interactive Drive Frontend (Inertia + React + TypeScript)
 **Goal**: Build a responsive, intuitive file explorer UI.
 
+Design contract: [`DESIGN.md`](DESIGN.md) with the interactive reference [`docs/design/prototype.html`](docs/design/prototype.html) and rendered states in `docs/design/screens/`. Build to those tokens and states; the small additive backend deltas listed in DESIGN.md §7 must be applied first.
+
 1. Design typed Inertia pages and reusable React components using **TypeScript** and **Tailwind CSS**:
    * Sidebar navigation (My Drive, Shared with Me, Recent/Search).
    * Breadcrumb bar and grid/list view toggle.
