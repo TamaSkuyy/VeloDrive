@@ -1,6 +1,7 @@
 package files
 
 import (
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
@@ -58,10 +59,13 @@ func Store(r *web.Request) *web.Response {
 	return web.Created(file)
 }
 
-// Show streams a file as a download for its owner.
+// Show streams a file as a download for its owner or anyone it was shared with.
 func Show(r *web.Request) *web.Response {
-	file, err := owned(r)
+	file, err := model.FromRoute[models.File](r, "file")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.ViewFile(&file)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -70,8 +74,11 @@ func Show(r *web.Request) *web.Response {
 
 // Destroy deletes a file and its stored object.
 func Destroy(r *web.Request) *web.Response {
-	file, err := owned(r)
+	file, err := model.FromRoute[models.File](r, "file")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.DeleteFile(&file)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -80,12 +87,4 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	return web.NoContent()
-}
-
-// owned returns the file named in the route when the authenticated user owns
-// it, so another user's file is indistinguishable from a missing one.
-func owned(r *web.Request) (models.File, error) {
-	return model.Query[models.File]().
-		WhereEq("user_id", models.CurrentUser(r).ID).
-		Find(r, r.PathValue("file"))
 }

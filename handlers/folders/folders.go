@@ -3,6 +3,7 @@ package folders
 import (
 	"errors"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -75,21 +76,33 @@ func Store(r *web.Request) *web.Response {
 }
 
 // Index lists folders one page at a time. Without a parent_id the listing is
-// the drive root, and all lists every folder the user owns.
+// the drive root, parent_id lists a folder the user owns or was granted, and
+// all lists every folder the user owns.
 func Index(r *web.Request) *web.Response {
 	params, err := r.Query[IndexFolders]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Folder]().WhereEq("user_id", models.CurrentUser(r).ID)
+	if params.ParentID > 0 {
+		parent, err := model.Find[models.Folder](r, params.ParentID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := auth.Authorize(r, models.ViewFolder(&parent)); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	query := model.Query[models.Folder]()
 
 	switch {
 	case params.All:
+		query = query.WhereEq("user_id", models.CurrentUser(r).ID)
 	case params.ParentID > 0:
 		query = query.WhereEq("parent_id", params.ParentID)
 	default:
-		query = query.WhereNull("parent_id")
+		query = query.WhereEq("user_id", models.CurrentUser(r).ID).WhereNull("parent_id")
 	}
 
 	if params.Q != "" {
@@ -106,12 +119,15 @@ func Index(r *web.Request) *web.Response {
 
 // Show returns a folder with the breadcrumbs that lead to it.
 func Show(r *web.Request) *web.Response {
-	folder, err := owned(r)
+	folder, err := model.FromRoute[models.Folder](r, "folder")
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := auth.Authorize(r, models.ViewFolder(&folder)); err != nil {
+		return web.Fail(err)
+	}
 
-	trail, err := actions.FolderTrail(r, folder)
+	trail, err := actions.FolderTrail(r, &folder)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -121,13 +137,16 @@ func Show(r *web.Request) *web.Response {
 		crumbs = append(crumbs, breadcrumb{ID: ancestor.ID, Name: ancestor.Name})
 	}
 
-	return web.JSON(folderDetail{Folder: *folder, Breadcrumbs: crumbs})
+	return web.JSON(folderDetail{Folder: folder, Breadcrumbs: crumbs})
 }
 
 // Update renames or moves a folder.
 func Update(r *web.Request) *web.Response {
-	folder, err := owned(r)
+	folder, err := model.FromRoute[models.Folder](r, "folder")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateFolder(&folder)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -136,7 +155,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	updated, err := actions.UpdateFolder(r, folder, form.Name, form.ParentID)
+	updated, err := actions.UpdateFolder(r, &folder, form.Name, form.ParentID)
 	if errors.Is(err, actions.ErrFolderCycle) {
 		return web.Invalid("parent_id", "A folder can't be moved inside itself or one of its descendants.")
 	}
@@ -150,20 +169,17 @@ func Update(r *web.Request) *web.Response {
 // Destroy deletes a folder, everything under it, and the stored objects of the
 // files it held.
 func Destroy(r *web.Request) *web.Response {
-	folder, err := owned(r)
+	folder, err := model.FromRoute[models.Folder](r, "folder")
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := auth.Authorize(r, models.DeleteFolder(&folder)); err != nil {
+		return web.Fail(err)
+	}
 
-	if err := actions.DeleteFolder(r, folder); err != nil {
+	if err := actions.DeleteFolder(r, &folder); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.NoContent()
-}
-
-// owned returns the folder named in the route when the authenticated user owns
-// it, so another user's folder is indistinguishable from a missing one.
-func owned(r *web.Request) (*models.Folder, error) {
-	return actions.FindFolder(r, models.CurrentUser(r).ID, r.PathValue("folder"))
 }

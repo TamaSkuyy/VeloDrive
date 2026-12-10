@@ -1,6 +1,7 @@
 package files
 
 import (
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -19,22 +20,34 @@ type IndexFiles struct {
 }
 
 // Index lists files one page at a time. Without a folder_id the listing is the
-// drive root, all lists every file the user owns, and mime keeps the category
-// before the slash, so image keeps every image/* file.
+// drive root, all lists every file the user owns, folder_id lists a folder the
+// user owns or was granted, and mime keeps the category before the slash, so
+// image keeps every image/* file.
 func Index(r *web.Request) *web.Response {
 	params, err := r.Query[IndexFiles]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.File]().WhereEq("user_id", models.CurrentUser(r).ID)
+	if params.FolderID > 0 {
+		folder, err := model.Find[models.Folder](r, params.FolderID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := auth.Authorize(r, models.ViewFolder(&folder)); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	query := model.Query[models.File]()
 
 	switch {
 	case params.All:
+		query = query.WhereEq("user_id", models.CurrentUser(r).ID)
 	case params.FolderID > 0:
 		query = query.WhereEq("folder_id", params.FolderID)
 	default:
-		query = query.WhereNull("folder_id")
+		query = query.WhereEq("user_id", models.CurrentUser(r).ID).WhereNull("folder_id")
 	}
 
 	if params.Q != "" {
