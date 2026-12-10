@@ -5,7 +5,9 @@ import (
 	"errors"
 	"unicode/utf8"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -55,6 +57,31 @@ func DeleteFile(ctx context.Context, file *models.File) error {
 	}
 
 	return services.From(ctx).Files.Delete(ctx, file.StorageKey)
+}
+
+// UpdateFile renames and/or moves a file. A nil folder_id moves the file to
+// the root of its owner's drive, and a missing field keeps the current value.
+func UpdateFile(
+	ctx context.Context,
+	file *models.File,
+	name validation.Sometimes[string],
+	folderID validation.Sometimes[*int64],
+) (*models.File, error) {
+	if folderID.Present && folderID.Value != nil {
+		if _, err := FindFolder(ctx, file.UserID, *folderID.Value); err != nil {
+			return nil, err
+		}
+	}
+
+	if name.Present {
+		name.Value = truncate(name.Value)
+	}
+
+	if err := model.Update(ctx, file, db.Values{"original_name": name, "folder_id": folderID}); err != nil {
+		return nil, err
+	}
+
+	return file, nil
 }
 
 func truncate(name string) string {

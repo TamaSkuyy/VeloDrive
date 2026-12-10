@@ -233,7 +233,7 @@ func TestFolderListingIsPaginatedAndFiltered(t *testing.T) {
 }
 
 func TestGuestsCannotManageFolders(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t).WithHeader("Accept", "application/json")
 
 	client.PostJSON("/folders", map[string]any{"name": "Documents"}).AssertUnauthorized()
 	client.Get("/folders").AssertUnauthorized()

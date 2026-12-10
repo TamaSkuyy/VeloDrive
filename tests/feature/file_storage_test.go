@@ -117,7 +117,7 @@ func TestUploadsRejectFilesOverTheSizeLimit(t *testing.T) {
 }
 
 func TestGuestsCannotUploadDownloadOrDeleteFiles(t *testing.T) {
-	client := tests.New(t, laraveltest.FakeDisk())
+	client := tests.New(t, laraveltest.FakeDisk()).WithHeader("Accept", "application/json")
 
 	client.Upload("/files", nil, webtest.FakeImage("file", "photo.png", 1, 1)).AssertUnauthorized()
 	client.Get("/files/1").AssertUnauthorized()

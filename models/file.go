@@ -33,6 +33,11 @@ func DeleteFile(file *File) auth.Ability[User] {
 	return requiredFileRole(file, ShareRoleEditor)
 }
 
+// UpdateFile grants the owner and editors of the file.
+func UpdateFile(file *File) auth.Ability[User] {
+	return requiredFileRole(file, ShareRoleEditor)
+}
+
 // ShareFile grants only the owner the right to manage sharing for the file.
 func ShareFile(file *File) auth.Ability[User] {
 	return func(_ context.Context, user *User) error {

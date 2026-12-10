@@ -1,12 +1,15 @@
 package bootstrap
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -57,9 +60,37 @@ func Options() laravel.Options {
 	}
 }
 
+// storageLimit is the drive quota shown in the sidebar, in bytes.
+const storageLimit = 15 << 30
+
 func share(r *web.Request) (inertia.Props, error) {
+	user := models.CurrentUser(r)
+
+	used := int64(0)
+	sharedCount := 0
+	if user != nil {
+		var err error
+		used, err = model.Query[models.File]().WhereEq("user_id", user.ID).Sum[int64](r, "size")
+		if err != nil {
+			return nil, err
+		}
+
+		sharedCount, err = model.Query[models.Share]().
+			WhereEq("grantee_id", user.ID).
+			WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
+				return q.WhereNull("expires_at").OrWhereGt("expires_at", time.Now())
+			}).
+			Count(r)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	return inertia.Props{
-		"name":   config.From(r).App.Name,
-		"status": r.Session().Get("status"),
+		"name":        config.From(r).App.Name,
+		"status":      r.Session().Get("status"),
+		"auth.user":   user,
+		"storage":     inertia.Props{"used": used, "limit": storageLimit},
+		"sharedCount": sharedCount,
 	}, nil
 }

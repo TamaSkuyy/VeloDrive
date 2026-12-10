@@ -27,3 +27,4 @@
 /storage/framework/air-queue
 /storage/logs/*.log
 Thumbs.db
+.dev/

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
@@ -84,15 +85,37 @@ func Store(r *web.Request) *web.Response {
 	return web.Created(share)
 }
 
-// Index lists the unexpired shares the authenticated user received.
+// IndexShares lists the shares the user received, or the ones they created when
+// owner=true.
+type IndexShares struct {
+	Owner bool `json:"owner"`
+}
+
+// Index lists the unexpired shares the authenticated user received, or the
+// shares they created.
 func Index(r *web.Request) *web.Response {
-	now := time.Now()
-	shares, err := model.Query[models.Share]().
-		WhereEq("grantee_id", models.CurrentUser(r).ID).
-		WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
-			return q.WhereNull("expires_at").OrWhereGt("expires_at", now)
-		}).
-		With("user").
+	params, err := r.Query[IndexShares]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	query := model.Query[models.Share]()
+	if params.Owner {
+		query = query.
+			WhereEq("user_id", models.CurrentUser(r).ID).
+			With("grantee").
+			With("file").
+			With("folder")
+	} else {
+		query = query.
+			WhereEq("grantee_id", models.CurrentUser(r).ID).
+			WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
+				return q.WhereNull("expires_at").OrWhereGt("expires_at", time.Now())
+			}).
+			With("user")
+	}
+
+	shares, err := query.
 		OrderBy("id").
 		Paginate(r, r.Page(pageSize))
 	if err != nil {
@@ -128,24 +151,35 @@ type publicFile struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
-// publicShare is the metadata a link holder may see.
-type publicShare struct {
-	Role      string     `json:"role"`
-	ExpiresAt *time.Time `json:"expires_at"`
-	File      publicFile `json:"file"`
+// publicOwner names the person who created the share link.
+type publicOwner struct {
+	Name string `json:"name"`
 }
 
-// PublicShow returns the metadata behind a share link.
+// PublicShow renders the page behind a share link.
 func PublicShow(r *web.Request) *web.Response {
 	share, file, err := actions.FindShareByToken(r, r.PathValue("token"))
+	if errors.Is(err, actions.ErrShareNotFound) || errors.Is(err, actions.ErrShareExpired) {
+		return inertia.Render("Public/Share", inertia.Props{
+			"expired": true,
+		})
+	}
 	if err != nil {
-		return publicError(err)
+		return web.Fail(err)
 	}
 
-	return web.JSON(publicShare{
-		Role:      share.Role,
-		ExpiresAt: share.ExpiresAt,
-		File: publicFile{
+	owner := ""
+	if share.User != nil {
+		owner = share.User.Name
+	}
+
+	return inertia.Render("Public/Share", inertia.Props{
+		"expired":   false,
+		"token":     r.PathValue("token"),
+		"role":      share.Role,
+		"expiresAt": share.ExpiresAt,
+		"owner":     publicOwner{Name: owner},
+		"file": publicFile{
 			ID:           file.ID,
 			OriginalName: file.OriginalName,
 			MimeType:     file.MimeType,

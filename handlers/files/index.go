@@ -17,6 +17,7 @@ type IndexFiles struct {
 	FolderID int64  `json:"folder_id"`
 	All      bool   `json:"all"`
 	Mime     string `json:"mime"`
+	Sort     string `json:"sort"`
 }
 
 // Index lists files one page at a time. Without a folder_id the listing is the
@@ -58,7 +59,13 @@ func Index(r *web.Request) *web.Response {
 		query = query.Where("mime_type", "like", params.Mime+"/%")
 	}
 
-	files, err := query.OrderBy("original_name").OrderBy("id").Paginate(r, r.Page(pageSize))
+	if params.Sort == "recent" {
+		query = query.OrderByDesc("updated_at").OrderByDesc("id")
+	} else {
+		query = query.OrderBy("original_name").OrderBy("id")
+	}
+
+	files, err := query.Paginate(r, r.Page(pageSize))
 	if err != nil {
 		return web.Fail(err)
 	}

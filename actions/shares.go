@@ -46,7 +46,7 @@ func DeleteShare(ctx context.Context, share *models.Share) error {
 // FindShareByToken resolves a public link to its share and file, refusing
 // unknown, expired, and non-file tokens.
 func FindShareByToken(ctx context.Context, token string) (*models.Share, *models.File, error) {
-	shares, err := model.Query[models.Share]().WhereEq("token", token).Get(ctx)
+	shares, err := model.Query[models.Share]().WhereEq("token", token).With("user").Get(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

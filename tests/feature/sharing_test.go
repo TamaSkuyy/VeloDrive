@@ -216,22 +216,22 @@ func TestLinkSharesAllowAnonymousDownloads(t *testing.T) {
 
 	client.Get("/shared/"+token).
 		AssertOK().
-		AssertJSONPath("role", models.ShareRoleViewer).
-		AssertJSONPath("file.id", file.ID).
-		AssertJSONPath("file.original_name", "cover.png").
-		AssertJSONMissingPath("file.storage_key")
+		AssertInertia("Public/Share").
+		AssertProp("expired", false).
+		AssertProp("role", models.ShareRoleViewer).
+		AssertProp("file.original_name", "cover.png")
 	download := client.Get("/shared/" + token + "/download")
 	download.AssertOK().AssertDownload("cover.png")
 	if download.Body != string(image.Content) {
 		t.Fatalf("expected the shared download to match the upload, got %d bytes", len(download.Body))
 	}
 
-	client.Get("/shared/not-a-real-token").AssertNotFound()
+	client.Get("/shared/not-a-real-token").AssertOK().AssertInertia("Public/Share").AssertProp("expired", true)
 	client.Get("/shared/not-a-real-token/download").AssertNotFound()
 
 	client.ActingAs(&owner).Delete("/shares/" + strconv.FormatInt(share.ID, 10)).AssertNoContent()
 	client.AssertModelMissing(&share)
-	client.Get("/shared/" + token).AssertNotFound()
+	client.Get("/shared/"+token).AssertOK().AssertInertia("Public/Share").AssertProp("expired", true)
 	client.Get("/shared/" + token + "/download").AssertNotFound()
 }
 
@@ -265,7 +265,7 @@ func TestExpiredSharesStopGrantingAccess(t *testing.T) {
 	if link.Token == nil {
 		t.Fatalf("expected a tokenized link share, got %+v", link)
 	}
-	client.Get("/shared/" + *link.Token).AssertNotFound()
+	client.Get("/shared/"+*link.Token).AssertOK().AssertInertia("Public/Share").AssertProp("expired", true)
 	client.Get("/shared/" + *link.Token + "/download").AssertNotFound()
 }
 
@@ -352,7 +352,7 @@ func TestSharedDownloadRoutesAreRateLimited(t *testing.T) {
 }
 
 func TestGuestsCannotManageShares(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t).WithHeader("Accept", "application/json")
 
 	client.PostJSON("/shares", map[string]any{}).AssertUnauthorized()
 	client.Get("/shared").AssertUnauthorized()

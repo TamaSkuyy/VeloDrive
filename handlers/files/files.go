@@ -88,3 +88,39 @@ func Destroy(r *web.Request) *web.Response {
 
 	return web.NoContent()
 }
+
+// UpdateFile is the rename and/or move form. A null folder_id moves the file to
+// the root of its owner's drive, and a missing field keeps the current value.
+type UpdateFile struct {
+	OriginalName validation.Sometimes[string] `json:"original_name"`
+	FolderID     validation.Sometimes[*int64] `json:"folder_id"`
+}
+
+func (f *UpdateFile) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.OriginalName, rule.Required, rule.Max(255)),
+	)
+}
+
+// Update renames or moves a file.
+func Update(r *web.Request) *web.Response {
+	file, err := model.FromRoute[models.File](r, "file")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateFile(&file)); err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := r.Validate[UpdateFile]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	updated, err := actions.UpdateFile(r, &file, form.OriginalName, form.FolderID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(updated)
+}
