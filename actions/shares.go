@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -55,7 +56,7 @@ func FindShareByToken(ctx context.Context, token string) (*models.Share, *models
 	}
 
 	share := shares[0]
-	if share.IsExpired(time.Now()) {
+	if share.IsExpired(date.Now(ctx)) {
 		return nil, nil, ErrShareExpired
 	}
 	if share.FileID == nil {

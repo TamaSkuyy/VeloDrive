@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -265,6 +266,49 @@ func TestExpiredSharesStopGrantingAccess(t *testing.T) {
 	if link.Token == nil {
 		t.Fatalf("expected a tokenized link share, got %+v", link)
 	}
+	client.Get("/shared/"+*link.Token).AssertOK().AssertInertia("Public/Share").AssertProp("expired", true)
+	client.Get("/shared/" + *link.Token + "/download").AssertNotFound()
+}
+
+func TestShareExpiryFollowsTheApplicationClock(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	owner := client.Create(factories.User)
+	grantee := client.Create(factories.User)
+
+	file := client.ActingAs(&owner).
+		Upload("/files", nil, webtest.FakeImage("file", "brief.png", 1, 1)).
+		AssertCreated().
+		JSON[models.File]()
+
+	expiresAt := client.Now().Add(5 * time.Minute).Format(time.RFC3339)
+	ownerClient := client.ActingAs(&owner)
+	ownerClient.PostJSON("/shares", map[string]any{
+		"resource_type": "file",
+		"resource_id":   file.ID,
+		"grantee_id":    grantee.ID,
+		"expires_at":    expiresAt,
+	}).AssertCreated()
+	link := ownerClient.PostJSON("/shares", map[string]any{
+		"resource_type": "file",
+		"resource_id":   file.ID,
+		"expires_at":    expiresAt,
+	}).AssertCreated().JSON[models.Share]()
+	if link.Token == nil {
+		t.Fatalf("expected a tokenized link share, got %+v", link)
+	}
+
+	granteeClient := client.ActingAs(&grantee)
+	granteeClient.Get(filePath(file.ID)).AssertOK().AssertDownload("brief.png")
+	granteeClient.Get("/shared").AssertOK().AssertJSONPath("total", 1)
+	granteeClient.Get("/drive").AssertOK().AssertInertia("Drive/Index").AssertProp("sharedCount", 1)
+	client.Get("/shared/"+*link.Token).AssertOK().AssertInertia("Public/Share").AssertProp("expired", false)
+	client.Get("/shared/" + *link.Token + "/download").AssertOK().AssertDownload("brief.png")
+
+	client.Travel(10 * time.Minute)
+
+	granteeClient.Get(filePath(file.ID)).AssertNotFound()
+	granteeClient.Get("/shared").AssertOK().AssertJSONPath("total", 0)
+	granteeClient.Get("/drive").AssertOK().AssertInertia("Drive/Index").AssertProp("sharedCount", 0)
 	client.Get("/shared/"+*link.Token).AssertOK().AssertInertia("Public/Share").AssertProp("expired", true)
 	client.Get("/shared/" + *link.Token + "/download").AssertNotFound()
 }

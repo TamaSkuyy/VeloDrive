@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 )
 
@@ -101,7 +102,7 @@ func ancestorFolderIDs(ctx context.Context, folderID *int64) ([]int64, error) {
 // fileShareRole returns the role the user holds on the file through a direct
 // share or a share on a folder containing it.
 func fileShareRole(ctx context.Context, userID int64, file *File) (string, error) {
-	now := time.Now()
+	now := date.Now(ctx)
 	direct, err := model.Query[Share]().
 		WhereEq("grantee_id", userID).
 		WhereEq("file_id", file.ID).
@@ -148,5 +149,5 @@ func folderShareRole(ctx context.Context, userID int64, folder *Folder) (string,
 		return "", err
 	}
 
-	return strongestRole(shares, time.Now()), nil
+	return strongestRole(shares, date.Now(ctx)), nil
 }

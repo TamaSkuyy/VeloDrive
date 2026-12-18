@@ -1283,6 +1283,10 @@ mark {
     animation: vd-fade-in var(--vd-preview) var(--vd-ease-out);
 }
 
+.vd-preview:focus {
+    outline: none;
+}
+
 .vd-preview-bar {
     display: flex;
     align-items: center;
@@ -1307,6 +1311,46 @@ mark {
     border-radius: var(--vd-r-md);
     object-fit: contain;
     box-shadow: var(--vd-shadow-lg);
+}
+
+.vd-preview-frame {
+    width: min(960px, 100%);
+    height: 100%;
+    border: 0;
+    background: #ffffff;
+}
+
+.vd-preview-video {
+    max-height: 100%;
+    max-width: 100%;
+    border-radius: var(--vd-r-md);
+    background: #000000;
+    box-shadow: var(--vd-shadow-lg);
+}
+
+.vd-preview-audio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: min(420px, 100%);
+    padding: 32px 28px;
+    border-radius: var(--vd-r-lg);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.vd-preview-audio-art {
+    display: inline-flex;
+    height: 120px;
+    width: 120px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--vd-r-lg);
+}
+
+.vd-preview-audio-player {
+    width: 100%;
 }
 
 .vd-preview-nav {

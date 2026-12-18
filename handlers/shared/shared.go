@@ -1,8 +1,7 @@
 package shared
 
 import (
-	"time"
-
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -15,7 +14,7 @@ const pageSize = 20
 
 // Index renders the items other people shared with the authenticated user.
 func Index(r *web.Request) *web.Response {
-	now := time.Now()
+	now := date.Now(r)
 	shares, err := model.Query[models.Share]().
 		WhereEq("grantee_id", models.CurrentUser(r).ID).
 		WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {

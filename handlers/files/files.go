@@ -1,6 +1,8 @@
 package files
 
 import (
+	"mime"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -59,7 +61,15 @@ func Store(r *web.Request) *web.Response {
 	return web.Created(file)
 }
 
-// Show streams a file as a download for its owner or anyone it was shared with.
+// ShowFile selects how Show streams a file: inline for in-browser preview or
+// attachment (the default) for a download.
+type ShowFile struct {
+	Inline bool `json:"inline"`
+}
+
+// Show streams a file for its owner or anyone it was shared with. The inline
+// query flag serves the bytes inline for preview; access is authorized the same
+// way for both modes.
 func Show(r *web.Request) *web.Response {
 	file, err := model.FromRoute[models.File](r, "file")
 	if err != nil {
@@ -69,7 +79,22 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.DiskDownload(storage.From(r), services.From(r).Files.Path(file.StorageKey), file.OriginalName)
+	params, err := r.Query[ShowFile]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	path := services.From(r).Files.Path(file.StorageKey)
+	if params.Inline {
+		// DiskFile labels the inline response with the storage key; keep the
+		// user-facing filename so the browser and PDF viewer show it instead.
+		response := web.DiskFile(storage.From(r), path)
+		response.WithHeader("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": file.OriginalName}))
+
+		return response
+	}
+
+	return web.DiskDownload(storage.From(r), path, file.OriginalName)
 }
 
 // Destroy deletes a file and its stored object.

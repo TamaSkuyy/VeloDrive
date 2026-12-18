@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -107,10 +108,11 @@ func Index(r *web.Request) *web.Response {
 			With("file").
 			With("folder")
 	} else {
+		now := date.Now(r)
 		query = query.
 			WhereEq("grantee_id", models.CurrentUser(r).ID).
 			WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
-				return q.WhereNull("expires_at").OrWhereGt("expires_at", time.Now())
+				return q.WhereNull("expires_at").OrWhereGt("expires_at", now)
 			}).
 			With("user")
 	}

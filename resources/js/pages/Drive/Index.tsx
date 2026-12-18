@@ -143,6 +143,10 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                 return;
             }
 
+            if (dialog !== null) {
+                return;
+            }
+
             if (event.key === 'Escape') {
                 setSelected(null);
 
@@ -172,7 +176,7 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
         document.addEventListener('keydown', onKey);
 
         return () => document.removeEventListener('keydown', onKey);
-    }, [breadcrumbs, selected, selectedItem]);
+    }, [breadcrumbs, dialog, selected, selectedItem]);
 
     function toTarget(item: DriveItem): DriveTarget {
         return item.kind === 'file' ? { kind: 'file', file: item.file } : { kind: 'folder', folder: item.folder };

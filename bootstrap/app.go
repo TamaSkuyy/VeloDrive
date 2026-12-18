@@ -1,11 +1,10 @@
 package bootstrap
 
 import (
-	"time"
-
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
@@ -78,7 +77,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		sharedCount, err = model.Query[models.Share]().
 			WhereEq("grantee_id", user.ID).
 			WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
-				return q.WhereNull("expires_at").OrWhereGt("expires_at", time.Now())
+				return q.WhereNull("expires_at").OrWhereGt("expires_at", date.Now(r))
 			}).
 			Count(r)
 		if err != nil {

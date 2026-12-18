@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"mime"
 	"net/url"
 	"strconv"
 	"strings"
@@ -84,6 +85,38 @@ func TestDownloadsKeepTheOriginalFilename(t *testing.T) {
 		AssertHeaderContains("Content-Type", "application/pdf")
 }
 
+func TestFileShowSupportsInlineRenderingForPreview(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+
+	pdf := webtest.File{
+		Field:   "file",
+		Name:    "Laporan Keuangan.pdf",
+		Content: []byte("%PDF-1.4\n%%EOF\n"),
+	}
+	file := client.Upload("/files", nil, pdf).AssertCreated().JSON[models.File]()
+	path := "/files/" + strconv.FormatInt(file.ID, 10)
+
+	client.Get(path).
+		AssertOK().
+		AssertDownload("Laporan Keuangan.pdf").
+		AssertHeaderContains("Content-Disposition", "attachment")
+
+	inline := client.Get(path + "?inline=1")
+	inline.AssertOK().AssertHeaderContains("Content-Type", "application/pdf")
+	kind, params, err := mime.ParseMediaType(inline.Header.Get("Content-Disposition"))
+	if err != nil || kind != "inline" {
+		t.Fatalf("expected an inline Content-Disposition for preview, got %q (err %v)", inline.Header.Get("Content-Disposition"), err)
+	}
+	if params["filename"] != "Laporan Keuangan.pdf" {
+		t.Fatalf("inline filename = %q, want the original filename", params["filename"])
+	}
+	if inline.Body != string(pdf.Content) {
+		t.Fatalf("expected the inline body to match the upload, got %d bytes", len(inline.Body))
+	}
+}
+
 func TestUploadsRejectDisallowedFileTypes(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk())
 	user := client.Create(factories.User)
@@ -121,6 +154,7 @@ func TestGuestsCannotUploadDownloadOrDeleteFiles(t *testing.T) {
 
 	client.Upload("/files", nil, webtest.FakeImage("file", "photo.png", 1, 1)).AssertUnauthorized()
 	client.Get("/files/1").AssertUnauthorized()
+	client.Get("/files/1?inline=1").AssertUnauthorized()
 	client.Delete("/files/1").AssertUnauthorized()
 }
 
