@@ -37,7 +37,7 @@ func Index(r *web.Request) *web.Response {
 		return web.JSON([]person{})
 	}
 
-	pattern := "%" + query + "%"
+	pattern := models.LikeContains(query)
 	found, err := model.Query[models.User]().
 		WhereNe("id", models.CurrentUser(r).ID).
 		WhereGroup(func(q *model.Builder[models.User]) *model.Builder[models.User] {

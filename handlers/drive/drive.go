@@ -65,12 +65,16 @@ func render(r *web.Request, folder *models.Folder) *web.Response {
 		fileQuery = fileQuery.WhereEq("folder_id", folder.ID)
 		folderQuery = folderQuery.WhereEq("parent_id", folder.ID)
 
-		trail, err := actions.FolderTrail(r, folder)
-		if err != nil {
-			return web.Fail(err)
-		}
-		for _, ancestor := range trail {
-			crumbs = append(crumbs, breadcrumb{ID: ancestor.ID, Name: ancestor.Name})
+		if folder.UserID == models.CurrentUser(r).ID {
+			trail, err := actions.FolderTrail(r, folder)
+			if err != nil {
+				return web.Fail(err)
+			}
+			for _, ancestor := range trail {
+				crumbs = append(crumbs, breadcrumb{ID: ancestor.ID, Name: ancestor.Name})
+			}
+		} else {
+			crumbs = append(crumbs, breadcrumb{ID: folder.ID, Name: folder.Name})
 		}
 	} else {
 		owner := models.CurrentUser(r).ID

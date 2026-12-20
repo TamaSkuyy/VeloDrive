@@ -1,6 +1,7 @@
-import type { MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import type { FileItem, FolderItem } from '../types';
-import { Icon } from './Icons';
+import { Icon, type IconName } from './Icons';
+import type { MenuItem } from './ContextMenu';
 import { fileIconName, fileKind, formatBytes, formatModified, tintBackgroundFor, tintFor } from '../lib/format';
 
 export type DriveItem = { kind: 'file'; file: FileItem } | { kind: 'folder'; folder: FolderItem };
@@ -28,7 +29,7 @@ function itemTint(item: DriveItem): { color: string; background: string } {
     };
 }
 
-function itemIcon(item: DriveItem): string {
+function itemIcon(item: DriveItem): IconName {
     return item.kind === 'folder' ? 'folder' : fileIconName(item.file);
 }
 
@@ -41,36 +42,46 @@ function itemSubtitle(item: DriveItem): string {
     return `${kind.label} · ${formatBytes(item.file.size)}`;
 }
 
+function openOnKey(event: KeyboardEvent<HTMLButtonElement>, onOpen: () => void) {
+    if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onOpen();
+    }
+}
+
 export function GridCard({ item, selected, onOpen, onSelect, onMenu }: CommonProps) {
     const tint = itemTint(item);
+    const name = itemName(item);
 
     return (
         <div
             className={`vd-card group ${selected ? 'is-selected' : ''}`}
-            role="button"
-            tabIndex={0}
-            aria-label={itemName(item)}
-            aria-pressed={selected}
-            onClick={() => onSelect(item)}
-            onDoubleClick={() => onOpen(item)}
-            onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onOpen(item);
-                }
-            }}
             onContextMenu={(event) => {
                 event.preventDefault();
                 onMenu(item, event);
             }}
         >
-            <div className="vd-card-thumb" style={{ background: tint.background }}>
-                <Icon name={itemIcon(item)} size={44} strokeWidth={1.4} style={{ color: tint.color }} />
-            </div>
+            <button
+                type="button"
+                className="vd-card-open"
+                aria-label={name}
+                aria-pressed={selected}
+                onClick={() => onSelect(item)}
+                onDoubleClick={() => onOpen(item)}
+                onKeyDown={(event) => openOnKey(event, () => onOpen(item))}
+            >
+                <span className="vd-card-thumb" style={{ background: tint.background }}>
+                    <Icon name={itemIcon(item)} size={44} strokeWidth={1.4} style={{ color: tint.color }} />
+                </span>
+                <span className="vd-card-meta">
+                    <span className="vd-card-name">{name}</span>
+                    <span className="vd-card-sub vd-nums">{itemSubtitle(item)}</span>
+                </span>
+            </button>
             <button
                 type="button"
                 className="vd-card-menu"
-                aria-label={`Actions for ${itemName(item)}`}
+                aria-label={`Actions for ${name}`}
                 onClick={(event) => {
                     event.stopPropagation();
                     onMenu(item, event);
@@ -78,10 +89,6 @@ export function GridCard({ item, selected, onOpen, onSelect, onMenu }: CommonPro
             >
                 <Icon name="more" size={16} strokeWidth={2.4} />
             </button>
-            <div className="vd-card-meta">
-                <span className="vd-card-name">{itemName(item)}</span>
-                <span className="vd-card-sub vd-nums">{itemSubtitle(item)}</span>
-            </div>
         </div>
     );
 }
@@ -104,45 +111,45 @@ interface ListRowProps extends CommonProps {
 
 export function ListRow({ item, selected, location, onOpen, onSelect, onMenu }: ListRowProps) {
     const tint = itemTint(item);
+    const name = itemName(item);
     const size = item.kind === 'folder' ? '—' : formatBytes(item.file.size);
     const modified = item.kind === 'file' ? formatModified(item.file.updated_at) : '—';
 
     return (
         <div
             className={`vd-row ${selected ? 'is-selected' : ''}`}
-            role="button"
-            tabIndex={0}
-            aria-pressed={selected}
-            onClick={() => onSelect(item)}
-            onDoubleClick={() => onOpen(item)}
-            onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onOpen(item);
-                }
-            }}
             onContextMenu={(event) => {
                 event.preventDefault();
                 onMenu(item, event);
             }}
         >
-            <div className="vd-row-name">
-                <span
-                    className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md"
-                    style={{ background: tint.background, color: tint.color }}
-                >
-                    <Icon name={itemIcon(item)} size={17} strokeWidth={1.7} />
+            <button
+                type="button"
+                className="vd-row-open"
+                aria-label={name}
+                aria-pressed={selected}
+                onClick={() => onSelect(item)}
+                onDoubleClick={() => onOpen(item)}
+                onKeyDown={(event) => openOnKey(event, () => onOpen(item))}
+            >
+                <span className="vd-row-name">
+                    <span
+                        className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md"
+                        style={{ background: tint.background, color: tint.color }}
+                    >
+                        <Icon name={itemIcon(item)} size={17} strokeWidth={1.7} />
+                    </span>
+                    <span>{name}</span>
                 </span>
-                <span>{itemName(item)}</span>
-            </div>
-            {location !== undefined ? <span className="vd-row-cell vd-cell-location">{location}</span> : null}
-            <span className="vd-row-cell vd-nums vd-cell-size">{size}</span>
-            <span className="vd-row-cell vd-nums vd-cell-modified">{modified}</span>
+                {location !== undefined ? <span className="vd-row-cell vd-cell-location">{location}</span> : null}
+                <span className="vd-row-cell vd-nums vd-cell-size">{size}</span>
+                <span className="vd-row-cell vd-nums vd-cell-modified">{modified}</span>
+            </button>
             <div className="vd-row-actions">
                 <button
                     type="button"
                     className="vd-icon-btn vd-icon-btn-sm"
-                    aria-label={`Actions for ${itemName(item)}`}
+                    aria-label={`Actions for ${name}`}
                     onClick={(event) => {
                         event.stopPropagation();
                         onMenu(item, event);
@@ -166,24 +173,32 @@ export function actionMenuItems(
         onDownload: (item: DriveItem) => void;
         onDelete: (item: DriveItem) => void;
     },
-) {
+    options: { owner?: boolean } = {},
+): MenuItem[] {
     const isFile = item.kind === 'file';
+    const owner = options.owner ?? true;
 
-    return [
-        { label: 'Open', icon: 'document', onSelect: () => handlers.onOpen(item) },
-        ...(isFile ? [{ label: 'Preview', icon: 'eye', onSelect: () => handlers.onPreview(item) }] : []),
+    const items: MenuItem[] = [
+        { label: 'Open', icon: 'eye', onSelect: () => handlers.onOpen(item) },
+        ...(isFile
+            ? [{ label: 'Preview', icon: 'eye', onSelect: () => handlers.onPreview(item) } satisfies MenuItem]
+            : []),
         { label: 'Rename', icon: 'pencil', shortcut: 'F2', onSelect: () => handlers.onRename(item) },
-        { label: 'Move…', icon: 'move', onSelect: () => handlers.onMove(item) },
-        { label: 'Share…', icon: 'share', onSelect: () => handlers.onShare(item) },
+        ...(owner ? [{ label: 'Move…', icon: 'move', onSelect: () => handlers.onMove(item) } satisfies MenuItem] : []),
+        ...(owner
+            ? [{ label: 'Share…', icon: 'share', onSelect: () => handlers.onShare(item) } satisfies MenuItem]
+            : []),
         ...(isFile
             ? [
                   {
                       label: 'Download',
                       icon: 'download',
                       onSelect: () => handlers.onDownload(item),
-                  },
+                  } satisfies MenuItem,
               ]
             : []),
         { label: 'Delete', icon: 'trash', danger: true, onSelect: () => handlers.onDelete(item) },
     ];
+
+    return items;
 }

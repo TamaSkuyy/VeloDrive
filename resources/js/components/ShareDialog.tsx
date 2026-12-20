@@ -140,12 +140,12 @@ export function ShareDialog({ target, onClose }: ShareDialogProps) {
         try {
             const days = expiry === 'never' ? null : Number(expiry);
             const expiresAt = days === null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-            await request('POST', '/shares', { ...resource, grantee_id: null, role, expires_at: expiresAt });
+            await request('POST', '/shares', { ...resource, grantee_id: null, role: 'viewer', expires_at: expiresAt });
             await loadShares();
             toast('Link created');
         } catch (cause) {
             if (cause instanceof RequestError) {
-                setError(cause.errors?.resource_id ?? cause.message);
+                setError(cause.errors?.expires_at ?? cause.errors?.role ?? cause.errors?.resource_id ?? cause.message);
             } else {
                 setError('The link could not be created.');
             }
@@ -186,29 +186,51 @@ export function ShareDialog({ target, onClose }: ShareDialogProps) {
                 </Button>
             }
         >
-            <div className="vd-tabs" role="tablist">
+            <div className="vd-tabs" role="tablist" aria-label="Share options">
                 <button
                     type="button"
                     role="tab"
+                    id="share-tab-people"
                     aria-selected={tab === 'people'}
+                    aria-controls="share-panel-people"
+                    tabIndex={tab === 'people' ? 0 : -1}
                     className={`vd-tab ${tab === 'people' ? 'is-active' : ''}`}
                     onClick={() => setTab('people')}
+                    onKeyDown={(event) => {
+                        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                            event.preventDefault();
+                            const next = tab === 'people' ? 'link' : 'people';
+                            setTab(next);
+                            requestAnimationFrame(() => document.getElementById(`share-tab-${next}`)?.focus());
+                        }
+                    }}
                 >
                     People
                 </button>
                 <button
                     type="button"
                     role="tab"
+                    id="share-tab-link"
                     aria-selected={tab === 'link'}
+                    aria-controls="share-panel-link"
+                    tabIndex={tab === 'link' ? 0 : -1}
                     className={`vd-tab ${tab === 'link' ? 'is-active' : ''}`}
                     onClick={() => setTab('link')}
+                    onKeyDown={(event) => {
+                        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                            event.preventDefault();
+                            const next = tab === 'link' ? 'people' : 'link';
+                            setTab(next);
+                            requestAnimationFrame(() => document.getElementById(`share-tab-${next}`)?.focus());
+                        }
+                    }}
                 >
                     Link
                 </button>
             </div>
 
             {tab === 'people' ? (
-                <>
+                <div role="tabpanel" id="share-panel-people" aria-labelledby="share-tab-people">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                         <div className="min-w-0 flex-1">
                             <Field label="Add people by email">
@@ -248,13 +270,11 @@ export function ShareDialog({ target, onClose }: ShareDialogProps) {
                     </div>
 
                     {people.length > 0 && grantee === null ? (
-                        <div className="vd-people-list mt-2" role="listbox" aria-label="People">
+                        <div className="vd-people-list mt-2" aria-label="People results">
                             {people.map((person) => (
                                 <button
                                     key={person.id}
                                     type="button"
-                                    role="option"
-                                    aria-selected={false}
                                     className="vd-menu-item"
                                     onClick={() => {
                                         setGrantee(person);
@@ -314,37 +334,21 @@ export function ShareDialog({ target, onClose }: ShareDialogProps) {
                             ))
                         )}
                     </div>
-                </>
+                </div>
             ) : (
-                <>
+                <div role="tabpanel" id="share-panel-link" aria-labelledby="share-tab-link">
                     {linkUrl !== null ? (
                         <div className="flex flex-col gap-3">
                             <PublicLinkField url={linkUrl} onCopy={() => copyLink(linkUrl)} />
                             <p className="vd-caption">
-                                Anyone with the link can {linkShare?.role === 'editor' ? 'edit' : 'view'} this{' '}
-                                {targetMeta(target)}. {linkShare?.expires_at ? formatExpiry(linkShare.expires_at) : ''}
+                                Anyone with the link can view this {targetMeta(target)}.{' '}
+                                {linkShare?.expires_at ? formatExpiry(linkShare.expires_at) : ''}
                             </p>
                         </div>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            <p className="vd-body">
-                                Create a link anyone can use to {role === 'editor' ? 'edit' : 'view'} this{' '}
-                                {targetMeta(target)}.
-                            </p>
+                            <p className="vd-body">Create a link anyone can use to view this {targetMeta(target)}.</p>
                             <div className="flex flex-col gap-3 sm:flex-row">
-                                <label className="vd-field min-w-0 flex-1">
-                                    <span className="vd-label">Permission</span>
-                                    <select
-                                        className="vd-input"
-                                        value={role}
-                                        onChange={(event) =>
-                                            setRole(event.target.value === 'editor' ? 'editor' : 'viewer')
-                                        }
-                                    >
-                                        <option value="viewer">Viewer</option>
-                                        <option value="editor">Editor</option>
-                                    </select>
-                                </label>
                                 <label className="vd-field min-w-0 flex-1">
                                     <span className="vd-label">Link expiry</span>
                                     <select
@@ -370,7 +374,7 @@ export function ShareDialog({ target, onClose }: ShareDialogProps) {
                             {error}
                         </p>
                     ) : null}
-                </>
+                </div>
             )}
         </Dialog>
     );

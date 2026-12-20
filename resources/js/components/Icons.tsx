@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-const paths: Record<string, { d: string; secondary?: string }> = {
+const paths = {
     folder: {
         d: 'M2.25 6.75A2.25 2.25 0 0 1 4.5 4.5h4.379a1.5 1.5 0 0 1 1.06.44l1.122 1.12a1.5 1.5 0 0 0 1.06.44H19.5a2.25 2.25 0 0 1 2.25 2.25v8.25A2.25 2.25 0 0 1 19.5 19.5h-15A2.25 2.25 0 0 1 2.25 17.25V6.75Z',
     },
@@ -88,17 +88,17 @@ const paths: Record<string, { d: string; secondary?: string }> = {
     moon: {
         d: 'M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z',
     },
-};
+} satisfies Record<string, { d: string; secondary?: string }>;
 
 export type IconName = keyof typeof paths;
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
-    name: string;
+    name: IconName;
     size?: number;
 }
 
 export function Icon({ name, size = 20, strokeWidth = 1.8, ...props }: IconProps) {
-    const icon = paths[name] ?? paths.document;
+    const icon: { d: string; secondary?: string } = paths[name];
 
     return (
         <svg

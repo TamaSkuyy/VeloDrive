@@ -1,7 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import { forwardRef, useId } from 'react';
-import { Link } from '@inertiajs/react';
-import { Icon } from './Icons';
+import { Icon, type IconName } from './Icons';
 import { initials, formatBytes } from '../lib/format';
 import type { StorageUsage } from '../types';
 
@@ -11,7 +10,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: ButtonVariant;
     small?: boolean;
     block?: boolean;
-    icon?: string;
+    icon?: IconName;
 }
 
 export function Button({ variant = 'primary', small, block, icon, className = '', children, ...props }: ButtonProps) {
@@ -28,7 +27,7 @@ export function Button({ variant = 'primary', small, block, icon, className = ''
 }
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-    icon: string;
+    icon: IconName;
     label: string;
     size?: number;
     small?: boolean;
@@ -125,7 +124,7 @@ export function EmptyState({
     description,
     children,
 }: {
-    icon?: string;
+    icon?: IconName;
     title: string;
     description?: string;
     children?: ReactNode;
@@ -167,14 +166,14 @@ export function StorageMeter({ storage }: { storage: StorageUsage }) {
     );
 }
 
-export function Segmented({
+export function Segmented<T extends string>({
     value,
     onChange,
     options,
 }: {
-    value: string;
-    onChange: (value: string) => void;
-    options: { value: string; icon: string; label: string }[];
+    value: T;
+    onChange: (value: T) => void;
+    options: { value: T; icon: IconName; label: string }[];
 }) {
     return (
         <div className="vd-segmented" role="group" aria-label="View">
@@ -242,22 +241,5 @@ export function BrandMark({ size = 26 }: { size?: number }) {
         >
             V
         </span>
-    );
-}
-
-export function InertiaLink({
-    href,
-    className,
-    children,
-    ...props
-}: {
-    href: string;
-    className?: string;
-    children: ReactNode;
-}) {
-    return (
-        <Link href={href} className={className} {...props}>
-            {children}
-        </Link>
     );
 }

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from './Icons';
+import { Icon, type IconName } from './Icons';
 
 export interface MenuItem {
     label: string;
-    icon: string;
+    icon: IconName;
     shortcut?: string;
     danger?: boolean;
     disabled?: boolean;
@@ -46,28 +46,63 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
             return;
         }
 
-        function close(event: Event) {
-            if (event instanceof KeyboardEvent && event.key === 'Escape') {
-                onClose();
+        function items(): HTMLButtonElement[] {
+            if (!ref.current) {
+                return [];
             }
-            if (event instanceof MouseEvent && ref.current && !ref.current.contains(event.target as Node)) {
+
+            return Array.from(ref.current.querySelectorAll<HTMLButtonElement>('.vd-menu-item:not(:disabled)'));
+        }
+
+        function handlePointer(event: MouseEvent) {
+            if (ref.current && !ref.current.contains(event.target as Node)) {
                 onClose();
             }
         }
 
-        function onKey(event: KeyboardEvent) {
-            close(event);
+        function handleKey(event: KeyboardEvent) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                onClose();
+
+                return;
+            }
+
+            const buttons = items();
+            if (buttons.length === 0) {
+                return;
+            }
+
+            const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            let next = -1;
+            if (event.key === 'ArrowDown') {
+                next = index < 0 ? 0 : (index + 1) % buttons.length;
+            } else if (event.key === 'ArrowUp') {
+                next = index <= 0 ? buttons.length - 1 : index - 1;
+            } else if (event.key === 'Home') {
+                next = 0;
+            } else if (event.key === 'End') {
+                next = buttons.length - 1;
+            }
+
+            if (next >= 0) {
+                event.preventDefault();
+                buttons[next]?.focus();
+            }
         }
 
-        document.addEventListener('mousedown', close, true);
-        document.addEventListener('keydown', onKey, true);
+        document.addEventListener('mousedown', handlePointer, true);
+        document.addEventListener('keydown', handleKey, true);
         window.addEventListener('blur', onClose);
         window.addEventListener('resize', onClose);
         window.addEventListener('scroll', onClose, true);
 
+        const frame = requestAnimationFrame(() => items()[0]?.focus());
+
         return () => {
-            document.removeEventListener('mousedown', close, true);
-            document.removeEventListener('keydown', onKey, true);
+            cancelAnimationFrame(frame);
+            document.removeEventListener('mousedown', handlePointer, true);
+            document.removeEventListener('keydown', handleKey, true);
             window.removeEventListener('blur', onClose);
             window.removeEventListener('resize', onClose);
             window.removeEventListener('scroll', onClose, true);

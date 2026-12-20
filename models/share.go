@@ -57,6 +57,44 @@ func ManageShare(share *Share) auth.Ability[User] {
 	}
 }
 
+// moveAbility lets an owner move a resource anywhere in their drive and lets a
+// share editor move it only into a folder they can edit themselves. A nil
+// target is the owner's drive root, which only the owner may move into.
+func moveAbility(ownerID int64, target *Folder) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if user.ID == ownerID {
+			if target == nil || target.UserID == ownerID {
+				return nil
+			}
+
+			return auth.DenyAsNotFound()
+		}
+		if target == nil {
+			return auth.Deny("Only the owner can move items to the drive root.")
+		}
+		if target.UserID != ownerID {
+			return auth.DenyAsNotFound()
+		}
+
+		role, err := folderShareRole(ctx, user.ID, target)
+		if err != nil {
+			return err
+		}
+		if roleAllows(role, ShareRoleEditor) {
+			return nil
+		}
+
+		return auth.Deny("You can only move items into folders you can edit.")
+	}
+}
+
+// ActiveShares narrows a share query to shares that have not expired at now.
+func ActiveShares(q *model.Builder[Share], now time.Time) *model.Builder[Share] {
+	return q.WhereGroup(func(q *model.Builder[Share]) *model.Builder[Share] {
+		return q.WhereNull("expires_at").OrWhereGt("expires_at", now)
+	})
+}
+
 // strongestRole returns the highest role among unexpired shares, or "" when
 // none apply.
 func strongestRole(shares []Share, now time.Time) string {

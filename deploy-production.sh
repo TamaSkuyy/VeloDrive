@@ -43,7 +43,6 @@ Usage: ./deploy-production.sh [option]
 
   (none)        Build image and deploy
   --build       Rebuild image from scratch (no cache)
-  --seed        Also run seeders (first deploy only)
   --status      Show containers and health endpoints
   --logs [svc]  Follow logs (app, queue, scheduler, db, redis, edge)
   --rollback    Redeploy the previous image tag
@@ -60,13 +59,11 @@ EOF
 ACTION="deploy"
 FORCE=false
 DRY=false
-SEED=false
 LOG_SERVICE=""
 
 for arg in "$@"; do
   case "$arg" in
     --build) FORCE=true ;;
-    --seed) SEED=true ;;
     --status) ACTION="status" ;;
     --logs) ACTION="logs" ;;
     --rollback) ACTION="rollback" ;;
@@ -134,10 +131,12 @@ if [ "$ACTION" != "status" ] && [ "$ACTION" != "logs" ] && [ "$DRY" != true ]; t
     exit 1
   fi
 
-  if [ "$(get_env APP_DEBUG)" = "true" ]; then
-    err "APP_DEBUG=true in production leaks stack traces to users."
-    exit 1
-  fi
+  case "$(printf '%s' "$(get_env APP_DEBUG)" | tr '[:upper:]' '[:lower:]')" in
+    true|1|yes|on)
+      err "APP_DEBUG is enabled in production; it leaks stack traces to users."
+      exit 1
+      ;;
+  esac
 
   if [ "$(get_env DB_PASSWORD)" = "change-me" ] || [[ "$(get_env DATABASE_URL)" == *"change-me"* ]]; then
     err "Database password in $ENV_FILE is still the example value."
@@ -272,11 +271,6 @@ EOF
 
   log "Running migrations ..."
   dc run --rm --no-deps app migrate --force
-
-  if [ "$SEED" = true ]; then
-    log "Running seeders ..."
-    dc run --rm --no-deps app db:seed --force
-  fi
 
   log "Starting the stack ..."
   dc up -d --remove-orphans

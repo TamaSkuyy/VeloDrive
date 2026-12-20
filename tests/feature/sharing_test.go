@@ -92,6 +92,8 @@ func TestEditorsCanDeleteSharedFilesAndViewersCannot(t *testing.T) {
 	readonly := ownerClient.Upload("/files", nil, webtest.FakeImage("file", "final.png", 1, 1)).
 		AssertCreated().
 		JSON[models.File]()
+	deletableKey := storedFile(t, client.Context(), deletable.ID).StorageKey
+	readonlyKey := storedFile(t, client.Context(), readonly.ID).StorageKey
 
 	ownerClient.PostJSON("/shares", map[string]any{
 		"resource_type": "file",
@@ -107,11 +109,11 @@ func TestEditorsCanDeleteSharedFilesAndViewersCannot(t *testing.T) {
 
 	client.ActingAs(&editor).Delete(filePath(deletable.ID)).AssertNoContent()
 	client.AssertModelMissing(&deletable)
-	client.Disk("local").AssertMissing("files/" + deletable.StorageKey)
+	client.Disk("local").AssertMissing("files/" + deletableKey)
 
 	client.ActingAs(&viewer).Delete(filePath(readonly.ID)).AssertNotFound()
 	client.AssertModelExists(&readonly)
-	client.Disk("local").AssertExists("files/" + readonly.StorageKey)
+	client.Disk("local").AssertExists("files/" + readonlyKey)
 }
 
 func TestFolderSharesGrantAccessToTheirContents(t *testing.T) {
@@ -219,7 +221,6 @@ func TestLinkSharesAllowAnonymousDownloads(t *testing.T) {
 		AssertOK().
 		AssertInertia("Public/Share").
 		AssertProp("expired", false).
-		AssertProp("role", models.ShareRoleViewer).
 		AssertProp("file.original_name", "cover.png")
 	download := client.Get("/shared/" + token + "/download")
 	download.AssertOK().AssertDownload("cover.png")
@@ -246,28 +247,40 @@ func TestExpiredSharesStopGrantingAccess(t *testing.T) {
 		AssertCreated().
 		JSON[models.File]()
 
+	expiresAt := client.Now().Add(2 * time.Minute).Format(time.RFC3339)
 	ownerClient := client.ActingAs(&owner)
 	ownerClient.PostJSON("/shares", map[string]any{
 		"resource_type": "file",
 		"resource_id":   file.ID,
 		"grantee_id":    grantee.ID,
-		"expires_at":    "2020-01-01T00:00:00Z",
+		"expires_at":    expiresAt,
 	}).AssertCreated()
-
-	granteeClient := client.ActingAs(&grantee)
-	granteeClient.Get(filePath(file.ID)).AssertNotFound()
-	granteeClient.Get("/shared").AssertOK().AssertJSONPath("total", 0)
-
 	link := ownerClient.PostJSON("/shares", map[string]any{
 		"resource_type": "file",
 		"resource_id":   file.ID,
-		"expires_at":    "2020-01-01T00:00:00Z",
+		"expires_at":    expiresAt,
 	}).AssertCreated().JSON[models.Share]()
 	if link.Token == nil {
 		t.Fatalf("expected a tokenized link share, got %+v", link)
 	}
+
+	client.Travel(3 * time.Minute)
+
+	granteeClient := client.ActingAs(&grantee)
+	granteeClient.Get(filePath(file.ID)).AssertNotFound()
+	granteeClient.Get("/shared").AssertOK().AssertJSONPath("total", 0)
 	client.Get("/shared/"+*link.Token).AssertOK().AssertInertia("Public/Share").AssertProp("expired", true)
 	client.Get("/shared/" + *link.Token + "/download").AssertNotFound()
+
+	// An expired share no longer blocks granting the same target again.
+	renewed := client.Now().Add(10 * time.Minute).Format(time.RFC3339)
+	ownerClient.PostJSON("/shares", map[string]any{
+		"resource_type": "file",
+		"resource_id":   file.ID,
+		"grantee_id":    grantee.ID,
+		"expires_at":    renewed,
+	}).AssertCreated()
+	granteeClient.Get(filePath(file.ID)).AssertOK().AssertDownload("old.png")
 }
 
 func TestShareExpiryFollowsTheApplicationClock(t *testing.T) {
@@ -350,6 +363,27 @@ func TestShareCreationValidatesInputAndTargets(t *testing.T) {
 			"resource_id":   file.ID,
 			"grantee_id":    owner.ID,
 		}).AssertUnprocessable().AssertInvalid("grantee_id")
+
+	ownerClient.WithHeader("Accept", "application/json").
+		PostJSON("/shares", map[string]any{
+			"resource_type": "file",
+			"resource_id":   file.ID,
+			"grantee_id":    grantee.ID,
+			"expires_at":    "2020-01-01T00:00:00Z",
+		}).AssertUnprocessable().AssertInvalid("expires_at")
+	ownerClient.WithHeader("Accept", "application/json").
+		PostJSON("/shares", map[string]any{
+			"resource_type": "file",
+			"resource_id":   file.ID,
+			"role":          "editor",
+		}).AssertUnprocessable().AssertInvalid("role")
+	ownerClient.WithHeader("Accept", "application/json").
+		PostJSON("/shares", map[string]any{
+			"resource_type": "file",
+			"resource_id":   file.ID,
+			"grantee_id":    grantee.ID,
+			"role":          "owner",
+		}).AssertUnprocessable().AssertInvalid("role")
 
 	ownerClient.PostJSON("/shares", map[string]any{
 		"resource_type": "file",

@@ -12,7 +12,7 @@ type File struct {
 	UserID       int64     `json:"user_id"`
 	FolderID     *int64    `json:"folder_id"`
 	OriginalName string    `json:"original_name"`
-	StorageKey   string    `json:"storage_key"`
+	StorageKey   string    `json:"-"`
 	MimeType     string    `json:"mime_type"`
 	Size         int64     `json:"size"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -36,6 +36,13 @@ func DeleteFile(file *File) auth.Ability[User] {
 // UpdateFile grants the owner and editors of the file.
 func UpdateFile(file *File) auth.Ability[User] {
 	return requiredFileRole(file, ShareRoleEditor)
+}
+
+// MoveFile grants moving file into target, where a nil target is the owner's
+// drive root. Owners may move anywhere in their drive; shared editors only into
+// folders they can edit themselves.
+func MoveFile(file *File, target *Folder) auth.Ability[User] {
+	return moveAbility(file.UserID, target)
 }
 
 // ShareFile grants only the owner the right to manage sharing for the file.

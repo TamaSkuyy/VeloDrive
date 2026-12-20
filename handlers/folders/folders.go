@@ -106,7 +106,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	if params.Q != "" {
-		query = query.WhereLike("name", "%"+params.Q+"%", false)
+		query = query.WhereLike("name", models.LikeContains(params.Q), false)
 	}
 
 	folders, err := query.OrderBy("name").OrderBy("id").Paginate(r, r.Page(pageSize))
@@ -127,14 +127,16 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	trail, err := actions.FolderTrail(r, &folder)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	crumbs := make([]breadcrumb, 0, len(trail))
-	for _, ancestor := range trail {
-		crumbs = append(crumbs, breadcrumb{ID: ancestor.ID, Name: ancestor.Name})
+	crumbs := []breadcrumb{{ID: folder.ID, Name: folder.Name}}
+	if folder.UserID == models.CurrentUser(r).ID {
+		trail, err := actions.FolderTrail(r, &folder)
+		if err != nil {
+			return web.Fail(err)
+		}
+		crumbs = make([]breadcrumb, 0, len(trail))
+		for _, ancestor := range trail {
+			crumbs = append(crumbs, breadcrumb{ID: ancestor.ID, Name: ancestor.Name})
+		}
 	}
 
 	return web.JSON(folderDetail{Folder: folder, Breadcrumbs: crumbs})
@@ -153,6 +155,20 @@ func Update(r *web.Request) *web.Response {
 	form, err := r.Validate[UpdateFolder]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	if form.ParentID.Present {
+		var target *models.Folder
+		if form.ParentID.Value != nil {
+			found, err := actions.FindFolder(r, folder.UserID, *form.ParentID.Value)
+			if err != nil {
+				return web.Fail(err)
+			}
+			target = found
+		}
+		if err := auth.Authorize(r, models.MoveFolder(&folder, target)); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	updated, err := actions.UpdateFolder(r, &folder, form.Name, form.ParentID)

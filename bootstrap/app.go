@@ -11,12 +11,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
-	"app/database/seeders"
-	"app/jobs"
-	"app/listeners"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -26,10 +22,8 @@ import (
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{
-			Web:      routes.Web,
-			API:      routes.API,
-			Channels: routes.Channels,
-			Health:   "/up",
+			Web:    routes.Web,
+			Health: "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			if cfg.App.Env == config.Production {
@@ -48,12 +42,6 @@ func Options() laravel.Options {
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
-		Seeders:    seeders.All,
-
-		Commands:  commands.All,
-		Schedule:  commands.Schedule,
-		Listeners: listeners.All,
-		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
 	}
@@ -74,12 +62,10 @@ func share(r *web.Request) (inertia.Props, error) {
 			return nil, err
 		}
 
-		sharedCount, err = model.Query[models.Share]().
-			WhereEq("grantee_id", user.ID).
-			WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
-				return q.WhereNull("expires_at").OrWhereGt("expires_at", date.Now(r))
-			}).
-			Count(r)
+		sharedCount, err = models.ActiveShares(
+			model.Query[models.Share]().WhereEq("grantee_id", user.ID),
+			date.Now(r),
+		).Count(r)
 		if err != nil {
 			return nil, err
 		}

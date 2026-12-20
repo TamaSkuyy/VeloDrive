@@ -53,6 +53,13 @@ func Store(r *web.Request) *web.Response {
 		role = form.Role.Value
 	}
 
+	if form.ExpiresAt != nil && !form.ExpiresAt.After(date.Now(r)) {
+		return web.Invalid("expires_at", "The expiry must be a future time.")
+	}
+	if form.GranteeID == nil && role != models.ShareRoleViewer {
+		return web.Invalid("role", "Link shares can only grant view access.")
+	}
+
 	var share *models.Share
 	switch form.ResourceType {
 	case "file":
@@ -109,12 +116,7 @@ func Index(r *web.Request) *web.Response {
 			With("folder")
 	} else {
 		now := date.Now(r)
-		query = query.
-			WhereEq("grantee_id", models.CurrentUser(r).ID).
-			WhereGroup(func(q *model.Builder[models.Share]) *model.Builder[models.Share] {
-				return q.WhereNull("expires_at").OrWhereGt("expires_at", now)
-			}).
-			With("user")
+		query = models.ActiveShares(query.WhereEq("grantee_id", models.CurrentUser(r).ID), now).With("user")
 	}
 
 	shares, err := query.
@@ -178,7 +180,6 @@ func PublicShow(r *web.Request) *web.Response {
 	return inertia.Render("Public/Share", inertia.Props{
 		"expired":   false,
 		"token":     r.PathValue("token"),
-		"role":      share.Role,
 		"expiresAt": share.ExpiresAt,
 		"owner":     publicOwner{Name: owner},
 		"file": publicFile{

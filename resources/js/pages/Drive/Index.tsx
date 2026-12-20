@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Head, router } from '@inertiajs/react';
-import type { Breadcrumb, FileItem, FolderItem, Paginator } from '../../types';
+import { Head, router, usePage } from '@inertiajs/react';
+import type { Breadcrumb, FileItem, FolderItem, Paginator, SharedPageProps } from '../../types';
 import { AppShell, type ViewMode } from '../../components/AppShell';
 import { ToastProvider, useToast } from '../../components/Toast';
 import { ContextMenu, type MenuItem } from '../../components/ContextMenu';
@@ -43,13 +43,18 @@ function itemKey(item: DriveItem) {
 }
 
 function readView(): ViewMode {
-    const saved = window.localStorage.getItem('vd-view');
-
-    return saved === 'list' ? 'list' : 'grid';
+    try {
+        return window.localStorage.getItem('vd-view') === 'list' ? 'list' : 'grid';
+    } catch {
+        return 'grid';
+    }
 }
 
 function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPageProps) {
     const { toast } = useToast();
+    const { auth } = usePage<SharedPageProps>().props;
+    const authId = auth.user?.id ?? null;
+    const isOwner = folder === null || folder.user_id === authId;
     const [view, setView] = useState<ViewMode>(readView);
     const [selected, setSelected] = useState<string | null>(null);
     const [menu, setMenu] = useState<ContextMenuState>(null);
@@ -74,8 +79,16 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
 
     const changeView = useCallback((next: ViewMode) => {
         setView(next);
-        window.localStorage.setItem('vd-view', next);
+        try {
+            window.localStorage.setItem('vd-view', next);
+        } catch {
+            // Storage can be unavailable (private mode); the view still changes in memory.
+        }
     }, []);
+
+    function ownsItem(item: DriveItem): boolean {
+        return item.kind === 'file' ? item.file.user_id === authId : item.folder.user_id === authId;
+    }
 
     function open(item: DriveItem) {
         if (item.kind === 'folder') {
@@ -122,7 +135,7 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
 
     const startUploads = useCallback(
         (picked: File[]) => {
-            if (picked.length === 0) {
+            if (!isOwner || picked.length === 0) {
                 return;
             }
             const created = picked.map((file) => createUpload(file, folder?.id ?? null));
@@ -130,7 +143,7 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
             queueRef.current = [...queueRef.current, ...created];
             pumpQueue();
         },
-        [folder?.id, pumpQueue],
+        [folder?.id, isOwner, pumpQueue],
     );
 
     useEffect(() => {
@@ -185,25 +198,31 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
     const menuItems: MenuItem[] =
         menu === null
             ? []
-            : actionMenuItems(menu.item, {
-                  onOpen: (item) => open(item),
-                  onPreview: (item) => {
-                      if (item.kind === 'file') {
-                          setDialog({ kind: 'preview', file: item.file });
-                      }
+            : actionMenuItems(
+                  menu.item,
+                  {
+                      onOpen: (item) => open(item),
+                      onPreview: (item) => {
+                          if (item.kind === 'file') {
+                              setDialog({ kind: 'preview', file: item.file });
+                          }
+                      },
+                      onRename: (item) => setDialog({ kind: 'rename', target: toTarget(item) }),
+                      onMove: (item) => setDialog({ kind: 'move', target: toTarget(item) }),
+                      onShare: (item) => setDialog({ kind: 'share', target: toTarget(item) }),
+                      onDownload: (item) => {
+                          if (item.kind === 'file') {
+                              window.open(`/files/${item.file.id}`, '_self');
+                          }
+                      },
+                      onDelete: (item) => setDialog({ kind: 'delete', target: toTarget(item) }),
                   },
-                  onRename: (item) => setDialog({ kind: 'rename', target: toTarget(item) }),
-                  onMove: (item) => setDialog({ kind: 'move', target: toTarget(item) }),
-                  onShare: (item) => setDialog({ kind: 'share', target: toTarget(item) }),
-                  onDownload: (item) => {
-                      if (item.kind === 'file') {
-                          window.open(`/files/${item.file.id}`, '_self');
-                      }
-                  },
-                  onDelete: (item) => setDialog({ kind: 'delete', target: toTarget(item) }),
-              });
+                  { owner: menu !== null && ownsItem(menu.item) },
+              );
 
     const currentPage = files.current_page;
+    const previewPrev = dialog?.kind === 'preview' ? previousFile(dialog.file, files.data) : null;
+    const previewNext = dialog?.kind === 'preview' ? nextFile(dialog.file, files.data) : null;
 
     return (
         <>
@@ -214,13 +233,13 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                 title={title}
                 view={view}
                 onViewChange={changeView}
-                onUpload={() => inputRef.current?.click()}
-                onNewFolder={() => setDialog({ kind: 'new-folder' })}
+                onUpload={isOwner ? () => inputRef.current?.click() : undefined}
+                onNewFolder={isOwner ? () => setDialog({ kind: 'new-folder' }) : undefined}
             >
                 <div
                     className="relative flex min-h-full flex-col gap-7"
                     onDragOver={(event) => {
-                        if (event.dataTransfer.types.includes('Files')) {
+                        if (isOwner && event.dataTransfer.types.includes('Files')) {
                             event.preventDefault();
                             setDragging(true);
                         }
@@ -236,7 +255,9 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                     onDrop={(event) => {
                         event.preventDefault();
                         setDragging(false);
-                        startUploads(Array.from(event.dataTransfer.files));
+                        if (isOwner) {
+                            startUploads(Array.from(event.dataTransfer.files));
+                        }
                     }}
                 >
                     <input
@@ -244,6 +265,8 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                         type="file"
                         multiple
                         className="hidden"
+                        aria-hidden="true"
+                        tabIndex={-1}
                         onChange={(event) => {
                             startUploads(Array.from(event.target.files ?? []));
                             event.target.value = '';
@@ -265,21 +288,27 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                             icon="folder"
                             title={folder === null ? 'Your drive is empty' : 'This folder is empty'}
                             description={
-                                folder === null
-                                    ? 'Upload files or create a folder to get started.'
-                                    : 'Upload files into this folder to get started.'
+                                !isOwner
+                                    ? 'Nothing has been added to this folder yet.'
+                                    : folder === null
+                                      ? 'Upload files or create a folder to get started.'
+                                      : 'Upload files into this folder to get started.'
                             }
                         >
-                            <Button onClick={() => inputRef.current?.click()} icon="upload">
-                                Upload files
-                            </Button>
-                            <Button
-                                variant="secondary"
-                                onClick={() => setDialog({ kind: 'new-folder' })}
-                                icon="folder-plus"
-                            >
-                                New folder
-                            </Button>
+                            {isOwner ? (
+                                <>
+                                    <Button onClick={() => inputRef.current?.click()} icon="upload">
+                                        Upload files
+                                    </Button>
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() => setDialog({ kind: 'new-folder' })}
+                                        icon="folder-plus"
+                                    >
+                                        New folder
+                                    </Button>
+                                </>
+                            ) : null}
                         </EmptyState>
                     ) : (
                         <div className="flex flex-col gap-7">
@@ -343,9 +372,10 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                             {files.data.length > 0 ? (
                                 <section aria-label="Files">
                                     <SectionHeader title="Files">
-                                        <label className="vd-sort" aria-label="Sort files">
+                                        <label className="vd-sort">
                                             <select
                                                 className="vd-sort-select"
+                                                aria-label="Sort files"
                                                 value={new URL(window.location.href).searchParams.get('sort') ?? 'name'}
                                                 onChange={(event) => {
                                                     const params = new URLSearchParams(window.location.search);
@@ -453,7 +483,7 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                         </div>
                     )}
 
-                    {dragging ? (
+                    {dragging && isOwner ? (
                         <div className="vd-dropzone" aria-hidden="true">
                             <span className="vd-dropzone-icon">
                                 <Icon name="cloud-upload" size={30} />
@@ -502,22 +532,10 @@ function DrivePage({ title, folder, breadcrumbs, files, folders }: FolderPagePro
                         file={dialog.file}
                         onClose={() => setDialog(null)}
                         onPrevious={
-                            previousFile(dialog.file, files.data) === null
-                                ? undefined
-                                : () =>
-                                      setDialog({
-                                          kind: 'preview',
-                                          file: previousFile(dialog.file, files.data) as FileItem,
-                                      })
+                            previewPrev === null ? undefined : () => setDialog({ kind: 'preview', file: previewPrev })
                         }
                         onNext={
-                            nextFile(dialog.file, files.data) === null
-                                ? undefined
-                                : () =>
-                                      setDialog({
-                                          kind: 'preview',
-                                          file: nextFile(dialog.file, files.data) as FileItem,
-                                      })
+                            previewNext === null ? undefined : () => setDialog({ kind: 'preview', file: previewNext })
                         }
                     />
                 ) : null}

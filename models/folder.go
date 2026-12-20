@@ -32,6 +32,13 @@ func UpdateFolder(folder *Folder) auth.Ability[User] {
 	return requiredFolderRole(folder, ShareRoleEditor)
 }
 
+// MoveFolder grants moving folder into target, where a nil target is the
+// owner's drive root. Owners may move anywhere in their drive; shared editors
+// only into folders they can edit themselves.
+func MoveFolder(folder *Folder, target *Folder) auth.Ability[User] {
+	return moveAbility(folder.UserID, target)
+}
+
 // DeleteFolder grants the owner and editors of the folder.
 func DeleteFolder(folder *Folder) auth.Ability[User] {
 	return requiredFolderRole(folder, ShareRoleEditor)

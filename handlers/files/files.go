@@ -142,6 +142,20 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if form.FolderID.Present {
+		var target *models.Folder
+		if form.FolderID.Value != nil {
+			found, err := actions.FindFolder(r, file.UserID, *form.FolderID.Value)
+			if err != nil {
+				return web.Fail(err)
+			}
+			target = found
+		}
+		if err := auth.Authorize(r, models.MoveFile(&file, target)); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	updated, err := actions.UpdateFile(r, &file, form.OriginalName, form.FolderID)
 	if err != nil {
 		return web.Fail(err)

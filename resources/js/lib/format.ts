@@ -1,3 +1,4 @@
+import type { IconName } from '../components/Icons';
 import type { FileItem, FileKind } from '../types';
 
 const byteUnits = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -66,6 +67,22 @@ export function formatExpiry(iso: string | null): string {
     return `This link expires in ${days} days.`;
 }
 
+export function formatShareExpiry(iso: string | null): string {
+    if (!iso) {
+        return 'Never';
+    }
+
+    const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+    if (days <= 0) {
+        return 'Expired';
+    }
+    if (days === 1) {
+        return 'Expires in 1 day';
+    }
+
+    return `Expires in ${days} days`;
+}
+
 const extensionLabels: Record<string, string> = {
     jpg: 'JPG',
     jpeg: 'JPEG',
@@ -124,7 +141,7 @@ export function describeFile(file: FileItem): string {
     return `${fileKind(file.original_name, file.mime_type).label} · ${formatBytes(file.size)}`;
 }
 
-export function iconForKind(kind: FileKind['key']): string {
+export function iconForKind(kind: FileKind['key']): IconName {
     switch (kind) {
         case 'image':
             return 'photo';
@@ -143,7 +160,7 @@ export function iconForKind(kind: FileKind['key']): string {
     }
 }
 
-export function fileIconName(file: FileItem): string {
+export function fileIconName(file: FileItem): IconName {
     return iconForKind(fileKind(file.original_name, file.mime_type).key);
 }
 

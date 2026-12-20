@@ -15,13 +15,12 @@ interface PublicFile {
 interface PublicShareProps {
     expired: boolean;
     token?: string;
-    role?: string;
     expiresAt?: string | null;
     owner?: { name: string };
     file?: PublicFile;
 }
 
-export default function PublicShare({ expired, token, role, expiresAt, owner, file }: PublicShareProps) {
+export default function PublicShare({ expired, token, expiresAt, owner, file }: PublicShareProps) {
     const [showPreview, setShowPreview] = useState(false);
 
     if (expired || file === undefined || token === undefined) {
@@ -107,9 +106,7 @@ export default function PublicShare({ expired, token, role, expiresAt, owner, fi
 
                         <p className="vd-caption mt-5 flex items-center justify-center gap-1.5">
                             <Icon name="clock" size={14} />
-                            {expiresAt
-                                ? formatExpiry(expiresAt)
-                                : `Anyone with the link can ${role === 'editor' ? 'edit' : 'view'} this file.`}
+                            {expiresAt ? formatExpiry(expiresAt) : 'Anyone with the link can view this file.'}
                         </p>
                     </div>
                 </main>

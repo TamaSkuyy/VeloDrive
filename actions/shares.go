@@ -101,9 +101,9 @@ func createShare(ctx context.Context, ownerID int64, granteeID *int64, role stri
 			return nil, ErrShareGrantee
 		}
 
-		existing := model.Query[models.Share]().
+		existing := models.ActiveShares(model.Query[models.Share]().
 			WhereEq("user_id", ownerID).
-			WhereEq("grantee_id", *granteeID)
+			WhereEq("grantee_id", *granteeID), date.Now(ctx))
 		if fileID != nil {
 			existing = existing.WhereEq("file_id", *fileID)
 		} else {

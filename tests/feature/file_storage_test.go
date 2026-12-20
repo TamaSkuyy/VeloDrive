@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"mime"
 	"net/url"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
@@ -16,6 +18,19 @@ import (
 	"app/models"
 	"app/tests"
 )
+
+// storedFile reloads a file record so tests can inspect server-only columns
+// such as the storage key, which API responses never expose.
+func storedFile(t *testing.T, ctx context.Context, id int64) models.File {
+	t.Helper()
+
+	file, err := model.Find[models.File](ctx, id)
+	if err != nil {
+		t.Fatalf("reloading file %d: %v", id, err)
+	}
+
+	return file
+}
 
 func TestUsersCanUploadAndDownloadTheirFiles(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk())
@@ -37,17 +52,18 @@ func TestUsersCanUploadAndDownloadTheirFiles(t *testing.T) {
 	if file.FolderID != nil {
 		t.Fatalf("expected a root-level file, got folder_id %d", *file.FolderID)
 	}
-	if len(file.StorageKey) != 44 || !strings.HasSuffix(file.StorageKey, ".png") {
-		t.Fatalf("expected a random 40-character storage key with a detected extension, got %q", file.StorageKey)
+	stored := storedFile(t, client.Context(), file.ID)
+	if len(stored.StorageKey) != 44 || !strings.HasSuffix(stored.StorageKey, ".png") {
+		t.Fatalf("expected a random 40-character storage key with a detected extension, got %q", stored.StorageKey)
 	}
-	if strings.Contains(file.StorageKey, "trip") {
-		t.Fatalf("expected the storage key to avoid the original filename, got %q", file.StorageKey)
+	if strings.Contains(stored.StorageKey, "trip") {
+		t.Fatalf("expected the storage key to avoid the original filename, got %q", stored.StorageKey)
 	}
 
 	client.AssertModelExists(&file)
 	client.Disk("local").
-		AssertExists("files/"+file.StorageKey).
-		AssertContents("files/"+file.StorageKey, string(image.Content))
+		AssertExists("files/"+stored.StorageKey).
+		AssertContents("files/"+stored.StorageKey, string(image.Content))
 
 	res := client.Get("/files/" + strconv.FormatInt(file.ID, 10))
 	res.AssertOK().
@@ -58,8 +74,8 @@ func TestUsersCanUploadAndDownloadTheirFiles(t *testing.T) {
 	}
 
 	again := client.Upload("/files", nil, image).AssertCreated().JSON[models.File]()
-	if again.StorageKey == file.StorageKey {
-		t.Fatalf("expected a unique storage key per upload, both uploads stored as %q", file.StorageKey)
+	if storedAgain := storedFile(t, client.Context(), again.ID); storedAgain.StorageKey == stored.StorageKey {
+		t.Fatalf("expected a unique storage key per upload, both uploads stored as %q", stored.StorageKey)
 	}
 }
 
@@ -181,11 +197,12 @@ func TestDeletingAFileRemovesItsRecordAndStoredObject(t *testing.T) {
 	client = client.ActingAs(&user)
 
 	file := client.Upload("/files", nil, webtest.FakeImage("file", "receipt.png", 1, 1)).AssertCreated().JSON[models.File]()
+	stored := storedFile(t, client.Context(), file.ID)
 
 	client.Delete("/files/" + strconv.FormatInt(file.ID, 10)).AssertNoContent()
 
 	client.AssertModelMissing(&file)
-	client.Disk("local").AssertMissing("files/" + file.StorageKey)
+	client.Disk("local").AssertMissing("files/" + stored.StorageKey)
 }
 
 func TestUploadsCanTargetAFolderTheUserOwns(t *testing.T) {
@@ -219,5 +236,5 @@ func TestUploadsTruncateOriginalNamesToTheColumnWidth(t *testing.T) {
 	if got := utf8.RuneCountInString(file.OriginalName); got != 255 {
 		t.Fatalf("expected original_name truncated to 255 characters, got %d", got)
 	}
-	client.Disk("local").AssertContents("files/"+file.StorageKey, string(content))
+	client.Disk("local").AssertContents("files/"+storedFile(t, client.Context(), file.ID).StorageKey, string(content))
 }

@@ -52,7 +52,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	if params.Q != "" {
-		query = query.WhereLike("original_name", "%"+params.Q+"%", false)
+		query = query.WhereLike("original_name", models.LikeContains(params.Q), false)
 	}
 
 	if params.Mime != "" {

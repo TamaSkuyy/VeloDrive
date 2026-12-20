@@ -416,7 +416,7 @@ export function AppShell({
                     {onViewChange ? (
                         <Segmented
                             value={view}
-                            onChange={(next) => onViewChange(next as ViewMode)}
+                            onChange={(next) => onViewChange(next)}
                             options={[
                                 { value: 'grid', icon: 'grid', label: 'Grid view' },
                                 { value: 'list', icon: 'list', label: 'List view' },

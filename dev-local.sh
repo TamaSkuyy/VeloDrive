@@ -4,7 +4,7 @@
 #
 #   ./dev-local.sh                 # infra (Postgres, Redis, Mailpit) + Go server + Vite
 #   ./dev-local.sh --with-queue    # ...plus a queue worker
-#   ./dev-local.sh --init          # first run: deps, key, migrate, seed
+#   ./dev-local.sh --init          # first run: deps, key, migrate
 #   ./dev-local.sh --no-infra      # bring your own Postgres/Redis
 #   ./dev-local.sh --stop          # stop containers and app processes
 #   ./dev-local.sh laravel ...     # run a Laravel Go command without leaving this shell
@@ -42,7 +42,7 @@ Usage:
   ./dev-local.sh test [args...]
 
 Options:
-  --init         Install dependencies, generate APP_KEY, migrate, and seed
+  --init         Install dependencies, generate APP_KEY, and migrate
   --no-infra     Do not start Postgres/Redis/Mailpit containers
   --with-queue   Start a Laravel queue worker alongside the server and Vite
   --keep-infra   Leave containers running when the script exits
@@ -247,9 +247,8 @@ if [ "$INIT" = true ]; then
     run_laravel key:generate
   fi
 
-  log "Running migrations and seeders ..."
+  log "Running migrations ..."
   run_laravel migrate --force
-  run_laravel db:seed --force
 fi
 
 [ -d "$ROOT/node_modules" ] || { err "node_modules missing. Run: ./dev-local.sh --init"; exit 1; }

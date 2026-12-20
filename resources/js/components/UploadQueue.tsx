@@ -30,35 +30,27 @@ export function UploadQueue({ tasks, onRetry, onDismiss, onClose }: UploadQueueP
 
     return (
         <aside className="vd-upload" aria-label="Upload progress">
-            <button
-                type="button"
-                className="vd-upload-head"
-                aria-expanded={!collapsed}
-                onClick={() => setCollapsed((value) => !value)}
-            >
-                <span className="vd-body min-w-0 flex-1 truncate text-left font-medium">{title}</span>
-                <Icon name={collapsed ? 'chevron-up' : 'chevron-down'} size={18} />
+            <div className="vd-upload-head">
+                <button
+                    type="button"
+                    className="vd-upload-toggle"
+                    aria-expanded={!collapsed}
+                    onClick={() => setCollapsed((value) => !value)}
+                >
+                    <span className="vd-body min-w-0 flex-1 truncate text-left font-medium">{title}</span>
+                    <Icon name={collapsed ? 'chevron-up' : 'chevron-down'} size={18} />
+                </button>
                 {active.length === 0 ? (
-                    <span
+                    <button
+                        type="button"
                         className="vd-icon-btn vd-icon-btn-sm"
-                        role="button"
-                        tabIndex={0}
                         aria-label="Close upload panel"
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onClose();
-                        }}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                                event.stopPropagation();
-                                onClose();
-                            }
-                        }}
+                        onClick={onClose}
                     >
                         <Icon name="x" size={16} />
-                    </span>
+                    </button>
                 ) : null}
-            </button>
+            </div>
 
             {collapsed ? null : (
                 <div className="vd-upload-body">
@@ -82,11 +74,8 @@ export function UploadQueue({ tasks, onRetry, onDismiss, onClose }: UploadQueueP
                                     {failedTask ? (
                                         <span className="vd-upload-error">{task.error ?? 'Upload failed'}</span>
                                     ) : (
-                                        <span className="vd-upload-bar" aria-hidden="true">
-                                            <span
-                                                className={`vd-progress ${failedTask ? 'vd-progress-danger' : ''}`}
-                                                style={{ width: `${task.progress}%` }}
-                                            />
+                                        <span className="vd-progress" aria-hidden="true">
+                                            <span style={{ width: `${task.progress}%` }} />
                                         </span>
                                     )}
                                 </span>

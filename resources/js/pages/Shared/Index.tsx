@@ -4,7 +4,7 @@ import { AppShell } from '../../components/AppShell';
 import { ToastProvider } from '../../components/Toast';
 import { Avatar, Button, EmptyState, Pagination } from '../../components/ui';
 import { Icon } from '../../components/Icons';
-import { describeFile, fileKind, formatExpiry, iconForKind, tintBackgroundFor, tintFor } from '../../lib/format';
+import { describeFile, fileKind, formatShareExpiry, iconForKind, tintBackgroundFor, tintFor } from '../../lib/format';
 
 interface SharedPageProps {
     shares: Paginator<ShareItem>;
@@ -53,7 +53,7 @@ function ShareRow({ share }: { share: ShareItem }) {
                     {share.role === 'editor' ? 'Editor' : 'Viewer'}
                 </span>
             </div>
-            <div className="vd-row-cell vd-nums">{formatExpiry(share.expires_at)}</div>
+            <div className="vd-row-cell vd-nums">{formatShareExpiry(share.expires_at)}</div>
             <div className="vd-row-actions">
                 {folder ? (
                     <Button variant="secondary" small onClick={() => router.get(`/drive/${folder.id}`)}>
